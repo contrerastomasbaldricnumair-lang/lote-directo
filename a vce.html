@@ -1,0 +1,1410 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lote Directo</title>
+  <!-- Fuentes (las originales) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,500&family=Work+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <!-- Firebase CDN (compat, sin importmap) -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <!-- Lucide icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    /* ===== CSS ORIGINAL (el que te gustaba) ===== */
+    :root {
+      --ink: #20301C;
+      --paper: #F2EEDF;
+      --paper-2: #EAE4CE;
+      --lime: #8FB93A;
+      --lime-deep: #6D9328;
+      --clay: #B24A2E;
+      --gold: #B98220;
+      --line: #C9C2A6;
+    }
+    * { box-sizing: border-box; margin:0; }
+    body { background: var(--paper); color: var(--ink); font-family: 'Work Sans', sans-serif; background-image: repeating-linear-gradient(0deg, rgba(32,48,28,0.025) 0px, rgba(32,48,28,0.025) 1px, transparent 1px, transparent 3px); }
+    .app { min-height: 100vh; }
+    .mono { font-family: 'IBM Plex Mono', monospace; }
+
+    /* topbar */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 18px 28px; border-bottom: 1px solid var(--line);
+      flex-wrap: wrap;
+      gap: 10px;
+      background: white;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 8px; cursor: pointer;
+      font-family: 'Fraunces', serif; font-weight: 600; font-size: 19px; letter-spacing: -0.01em;
+      color: var(--lime-deep);
+    }
+    .topbar-right {
+      display: flex; align-items: center; gap: 12px;
+    }
+    .user-info {
+      font-size: 13px; font-weight: 500; opacity: 0.8;
+    }
+    .logout-btn {
+      background: none; border: 1px solid var(--line); padding: 4px 12px; border-radius: 999px;
+      font-size: 12px; cursor: pointer; transition: all .15s;
+    }
+    .logout-btn:hover { background: var(--clay); color: #fff; border-color: var(--clay); }
+    .tabs {
+      display: flex; gap: 4px; flex-wrap: wrap;
+      padding: 0 28px 12px 28px;
+      background: white;
+    }
+    .tab {
+      background: none; border: none; font-family: 'Work Sans', sans-serif; font-weight: 500;
+      font-size: 14px; color: var(--ink); opacity: 0.6; padding: 8px 14px; border-radius: 999px;
+      cursor: pointer; transition: all .15s ease;
+    }
+    .tab:hover { opacity: 0.9; }
+    .tab.active { opacity: 1; background: var(--ink); color: var(--paper); }
+
+    /* notificaciones */
+    .notif-btn {
+      position: relative; background: none; border: none; cursor: pointer;
+      padding: 4px; border-radius: 50%; transition: background .15s;
+    }
+    .notif-btn:hover { background: rgba(0,0,0,0.05); }
+    .notif-badge {
+      position: absolute; top: -4px; right: -4px; background: var(--clay); color: #fff;
+      border-radius: 999px; font-size: 10px; padding: 1px 6px; font-weight: 600;
+      min-width: 18px; text-align: center;
+    }
+    .notif-dropdown {
+      position: absolute; right: 0; top: 40px; background: #fff; border: 1px solid var(--line);
+      border-radius: 8px; width: 300px; max-height: 300px; overflow-y: auto;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.12); z-index: 20; padding: 8px 0;
+      display: none;
+    }
+    .notif-dropdown.open { display: block; }
+    .notif-item {
+      padding: 10px 14px; border-bottom: 1px solid #f0f0f0; font-size: 13px;
+    }
+    .notif-item:last-child { border-bottom: none; }
+    .notif-item .notif-time { font-size: 10px; opacity: 0.5; display: block; margin-top: 4px; }
+
+    /* board */
+    .board {
+      display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+      background: var(--ink); color: var(--paper);
+      padding: 12px 28px; font-family: 'IBM Plex Mono', monospace; font-size: 12.5px;
+    }
+    .board-row { display: flex; align-items: center; gap: 8px; }
+    .board-label { opacity: 0.65; text-transform: uppercase; letter-spacing: 0.06em; font-size: 10.5px; }
+    .board-value { font-weight: 500; color: var(--lime); }
+    .board-sep { width: 1px; height: 14px; background: rgba(242,238,223,0.25); }
+
+    main { max-width: 960px; margin: 0 auto; padding: 0 24px; }
+
+    .eyebrow {
+      font-family: 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: 0.1em;
+      font-size: 11px; color: var(--clay); margin: 0 0 10px;
+    }
+    .hero {
+      padding: 64px 0 40px;
+      max-width: 640px;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero h1 {
+      font-family: 'Fraunces', serif; font-weight: 600; font-size: 44px; line-height: 1.08;
+      letter-spacing: -0.01em; margin: 0 0 20px;
+    }
+    .hero h1 em { font-style: italic; font-weight: 500; color: var(--lime-deep); }
+    .lede { font-size: 16px; line-height: 1.55; opacity: 0.85; margin: 0 0 28px; }
+    .fineprint { font-size: 12.5px; opacity: 0.55; margin-top: 20px; max-width: 520px; line-height: 1.5; }
+    .cta-row { display: flex; gap: 12px; flex-wrap: wrap; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 7px;
+      font-family: 'Work Sans', sans-serif; font-weight: 500; font-size: 14px;
+      padding: 11px 18px; border-radius: 8px; border: 1px solid transparent; cursor: pointer;
+      transition: transform .12s ease, background .15s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn.primary { background: var(--lime-deep); color: var(--paper); }
+    .btn.primary:hover { background: #5c7e22; }
+    .btn.primary:disabled { opacity: 0.6; cursor: default; }
+    .btn.ghost { background: transparent; border-color: var(--ink); color: var(--ink); }
+    .btn.ghost:hover { background: rgba(32,48,28,0.06); }
+    .btn.big { margin-top: 22px; padding: 13px 22px; }
+    .btn.small { font-size: 12.5px; padding: 7px 12px; }
+    .btn.danger { background: var(--clay); color: #fff; }
+    .btn.danger:hover { background: #9a3d25; }
+
+    .panel { padding: 44px 0 80px; }
+    .panel h2 { font-family: 'Fraunces', serif; font-weight: 600; font-size: 28px; margin: 0 0 8px; }
+    .panel-sub { opacity: 0.7; font-size: 14.5px; margin: 0 0 28px; }
+
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 20px; margin-bottom: 8px; }
+    .field { display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
+    .field-label { font-weight: 500; opacity: 0.85; }
+    .field-hint { font-size: 11.5px; opacity: 0.5; }
+    input, select, textarea {
+      font-family: 'Work Sans', sans-serif; font-size: 14px; padding: 9px 11px;
+      border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--ink);
+      outline: none; width: 100%;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--lime-deep); box-shadow: 0 0 0 3px rgba(143,185,58,0.18); }
+    textarea { resize: vertical; font-family: 'Work Sans', sans-serif; }
+    .inline-pair { display: flex; gap: 8px; }
+    .inline-pair input { flex: 1; }
+    .inline-pair select { width: 120px; }
+
+    .segmented { display: flex; gap: 6px; }
+    .seg {
+      flex: 1; padding: 9px; border: 1px solid var(--line); background: #fff; border-radius: 7px;
+      cursor: pointer; font-size: 13px; font-weight: 500; color: var(--ink); opacity: 0.7;
+      text-align: center;
+    }
+    .seg.active { opacity: 1; border-color: var(--lime-deep); background: rgba(143,185,58,0.14); }
+
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip {
+      padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: #fff;
+      font-size: 12.5px; cursor: pointer; opacity: 0.7;
+    }
+    .chip.active { opacity: 1; border-color: var(--clay); background: rgba(178,74,46,0.1); color: var(--clay); }
+
+    .error { color: var(--clay); font-size: 13px; margin: 10px 0 0; font-weight: 500; }
+
+    .filters { display: flex; gap: 10px; margin-bottom: 26px; flex-wrap: wrap; }
+    .search {
+      display: flex; align-items: center; gap: 8px; flex: 1; min-width: 200px;
+      border: 1px solid var(--line); border-radius: 7px; padding: 0 11px; background: #fff;
+    }
+    .search input { border: none; padding: 9px 0; flex: 1; }
+    .search input:focus { box-shadow: none; }
+    .filters select { min-width: 150px; width: auto; }
+
+    .muted { opacity: 0.6; font-size: 14px; }
+    .empty {
+      display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center;
+      padding: 50px 20px; border: 1px dashed var(--line); border-radius: 12px; opacity: 0.75;
+    }
+
+    .ticket-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px,1fr)); gap: 18px; }
+    .ticket {
+      position: relative; background: #fff; border: 1px solid var(--line); border-radius: 4px;
+      padding: 22px 16px 16px; transition: transform .15s ease, box-shadow .15s ease;
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 0% 100%);
+    }
+    .ticket:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(32,48,28,0.12); }
+    .ticket-notch {
+      position: absolute; top: 0; left: 0; right: 0; height: 6px;
+      display: flex; justify-content: space-between; padding: 0 6px;
+    }
+    .ticket-notch span { width: 4px; height: 4px; border-radius: 50%; background: var(--paper); margin-top: -2px; }
+    .ticket-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .ticket-cat { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.55; font-family: 'IBM Plex Mono', monospace; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 600;
+      color: var(--lime-deep); background: rgba(143,185,58,0.16); padding: 3px 7px; border-radius: 999px;
+    }
+    .badge svg { width: 12px; height: 12px; }
+    .ticket h3 { font-family: 'Fraunces', serif; font-size: 18px; font-weight: 600; margin: 0 0 4px; line-height: 1.2; }
+    .ticket-owner { font-size: 12.5px; opacity: 0.65; margin: 0 0 14px; }
+    .ticket-price { display: flex; align-items: baseline; gap: 4px; margin-bottom: 6px; }
+    .ticket-price .mono { font-size: 22px; font-weight: 500; color: var(--gold); }
+    .ticket-price .per { font-size: 12px; opacity: 0.6; }
+    .ticket-qty { display: flex; align-items: center; gap: 4px; font-size: 12px; opacity: 0.65; margin: 0 0 10px; }
+    .ticket-qty svg { width: 12px; height: 12px; }
+    .cert-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+    .mini-badge { font-size: 10px; background: var(--paper-2); padding: 3px 7px; border-radius: 5px; opacity: 0.75; }
+    .ticket-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .ticket-actions .btn { font-size: 12px; padding: 5px 10px; }
+    .stars {
+      display: flex; gap: 2px; align-items: center;
+    }
+    .stars .star { color: var(--gold); font-size: 14px; }
+    .stars .star.empty { color: #ccc; }
+    .ticket-img {
+      width: 100%; max-height: 140px; object-fit: cover; border-radius: 4px; margin-bottom: 10px;
+      background: var(--paper-2);
+    }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(32,48,28,0.45); backdrop-filter: blur(2px);
+      display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 50;
+    }
+    .modal {
+      background: var(--paper); border-radius: 14px; padding: 30px; max-width: 480px; width: 100%;
+      position: relative; max-height: 88vh; overflow-y: auto;
+    }
+    .modal-close { position: absolute; top: 16px; right: 16px; background: none; border: none; cursor: pointer; opacity: 0.6; }
+    .modal h3 { font-family: 'Fraunces', serif; font-size: 22px; margin: 0 0 4px; }
+    .modal-sub { font-size: 13px; opacity: 0.65; margin: 0 0 18px; }
+    .modal-hint { font-size: 13.5px; opacity: 0.8; margin: 0 0 16px; line-height: 1.5; }
+    .modal .grid { grid-template-columns: 1fr; }
+
+    .contact-reveal { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+    .contact-line {
+      display: flex; align-items: center; gap: 8px; font-weight: 500; font-size: 15px;
+      color: var(--ink); text-decoration: none; padding: 10px 14px; background: #fff;
+      border-radius: 8px; border: 1px solid var(--line); width: 100%;
+    }
+    .contact-line svg { width: 15px; height: 15px; }
+    .notas { font-size: 13px; font-style: italic; opacity: 0.7; margin: 6px 0 4px; }
+
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: var(--ink); color: var(--paper); padding: 12px 20px; border-radius: 999px;
+      font-size: 13.5px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); z-index: 60;
+    }
+    .save-pill {
+      position: fixed; top: 16px; right: 16px; display: flex; align-items: center; gap: 6px;
+      background: #fff; border: 1px solid var(--line); padding: 6px 12px; border-radius: 999px;
+      font-size: 11.5px; opacity: 0.75;
+    }
+    .spin { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Login */
+    .login-container {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 20px; background: var(--paper);
+    }
+    .login-box {
+      background: #fff; padding: 40px 36px; border-radius: 16px; max-width: 400px; width: 100%;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.08); border: 1px solid var(--line);
+    }
+    .login-box h1 { font-family: 'Fraunces', serif; font-weight: 600; font-size: 28px; margin-bottom: 8px; }
+    .login-box .sub { opacity: 0.7; margin-bottom: 24px; }
+    .login-box .field { margin-bottom: 16px; }
+    .login-box .btn { width: 100%; justify-content: center; }
+    .login-box .toggle-link { text-align: center; margin-top: 16px; font-size: 13px; }
+    .login-box .toggle-link a { color: var(--lime-deep); cursor: pointer; text-decoration: underline; }
+
+    /* Chat */
+    .chat-messages {
+      max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;
+      margin-bottom: 12px; padding: 8px; background: #fff; border-radius: 8px; border: 1px solid var(--line);
+    }
+    .chat-msg {
+      padding: 6px 10px; border-radius: 8px; max-width: 80%; word-break: break-word;
+    }
+    .chat-msg.mine {
+      align-self: flex-end; background: var(--lime-deep); color: #fff;
+    }
+    .chat-msg.other {
+      align-self: flex-start; background: var(--paper-2);
+    }
+    .chat-msg .msg-time {
+      font-size: 10px; opacity: 0.7; display: block; margin-top: 2px;
+    }
+    .chat-input-row {
+      display: flex; gap: 8px;
+    }
+    .chat-input-row input { flex: 1; }
+
+    /* Animación ondas (original) */
+    .hero-bg-animation {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      opacity: 0.15;
+    }
+    .wave-layer {
+      position: absolute;
+      bottom: 0;
+      left: -50%;
+      width: 200%;
+      height: 100%;
+      background: repeating-linear-gradient(
+        90deg,
+        var(--lime) 0px,
+        var(--lime) 30px,
+        var(--lime-deep) 30px,
+        var(--lime-deep) 60px,
+        var(--lime) 60px,
+        var(--lime) 90px
+      );
+      background-size: 90px 100%;
+      animation: slideWave 12s linear infinite;
+      border-radius: 40% 40% 0 0 / 20% 20% 0 0;
+      transform-origin: bottom;
+    }
+    .wave-layer:nth-child(1) {
+      animation-duration: 14s;
+      opacity: 0.5;
+      height: 60%;
+      bottom: 0;
+      border-radius: 60% 60% 0 0 / 30% 30% 0 0;
+    }
+    .wave-layer:nth-child(2) {
+      animation-duration: 18s;
+      opacity: 0.3;
+      height: 80%;
+      bottom: 0;
+      animation-direction: reverse;
+      border-radius: 30% 70% 0 0 / 40% 20% 0 0;
+    }
+    @keyframes slideWave {
+      0% { transform: translateX(0) scaleY(1); }
+      50% { transform: translateX(-25%) scaleY(1.05); }
+      100% { transform: translateX(-50%) scaleY(1); }
+    }
+    .hero-content {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Línea viajera (original) */
+    .hero-animation {
+      position: relative;
+      height: 80px;
+      width: 100%;
+      max-width: 400px;
+      margin: 30px auto 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 1;
+    }
+    .hero-animation .icon {
+      font-size: 36px;
+      z-index: 2;
+      background: var(--paper);
+      padding: 6px;
+      border-radius: 50%;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    .hero-animation .line {
+      flex: 1;
+      height: 3px;
+      background: var(--line);
+      position: relative;
+      margin: 0 10px;
+      overflow: hidden;
+    }
+    .hero-animation .line::after {
+      content: '';
+      position: absolute;
+      top: -2px;
+      left: -100%;
+      width: 30%;
+      height: 7px;
+      background: var(--lime-deep);
+      border-radius: 4px;
+      animation: travel 3s infinite linear;
+    }
+    @keyframes travel {
+      0% { left: -30%; }
+      100% { left: 110%; }
+    }
+    .hero-animation .coyote {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 28px;
+      opacity: 0.3;
+      z-index: 1;
+      text-decoration: line-through;
+      animation: fadeInOut 3s infinite;
+    }
+    @keyframes fadeInOut {
+      0%, 100% { opacity: 0.2; transform: translate(-50%, -50%) scale(1); }
+      50% { opacity: 0.8; transform: translate(-50%, -50%) scale(1.1); }
+    }
+
+    @media (max-width:640px) {
+      .grid { grid-template-columns: 1fr; }
+      .hero h1 { font-size: 32px; }
+      .topbar { padding: 14px 18px; flex-direction: column; align-items: stretch; }
+      .topbar-right { justify-content: flex-end; }
+      main { padding: 0 16px; }
+      .notif-dropdown { width: 260px; right: -10px; }
+    }
+  </style>
+</head>
+<body>
+<div id="root" class="app"></div>
+
+<script>
+  // ============================================================
+  // 1. FIREBASE CONFIG
+  // ============================================================
+const firebaseConfig = {
+
+  apiKey: "AIzaSyDQCXQ7bYftrmoIs9ILWVMKAzJKjnCtwlQ",
+
+  authDomain: "lotedirecto-c0931.firebaseapp.com",
+
+  projectId: "lotedirecto-c0931",
+
+  storageBucket: "lotedirecto-c0931.firebasestorage.app",
+
+  messagingSenderId: "770580878659",
+
+  appId: "1:770580878659:web:dd60f3ff86cee635f94bf6",
+
+  measurementId: "G-7EKFLN3Y8P"
+
+};
+
+
+  firebase.initializeApp(firebaseConfig);
+  const auth = firebase.auth();
+  const db = firebase.firestore();
+
+  // ============================================================
+  // 2. UTILIDADES
+  // ============================================================
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function fmtMXN(n) { return new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n); }
+
+  const ESTADOS = ["Michoacán","Colima","Veracruz","Jalisco","Oaxaca","Sinaloa","Nayarit","Guerrero","Puebla","Yucatán","Quintana Roo","Tamaulipas","San Luis Potosí","Otro"];
+  const CATEGORIAS = [{id:"citricos",label:"Cítricos"},{id:"aguacate",label:"Aguacate"},{id:"mango",label:"Mango"},{id:"berries",label:"Berries"},{id:"hortalizas",label:"Hortalizas"},{id:"otro",label:"Otro"}];
+  const CERT_OPCIONES = ["GlobalG.A.P.","Orgánico","Comercio justo"];
+
+  // ============================================================
+  // 3. ESTADO GLOBAL
+  // ============================================================
+  const state = {
+    user: null,
+    listings: [],
+    users: [],
+    notifications: [],
+    view: 'home',
+    toast: null,
+    editando: null,
+  };
+  const root = document.getElementById('root');
+
+  // ============================================================
+  // 4. FUNCIONES FIRESTORE
+  // ============================================================
+  async function createUserProfile(uid, nombre, email) {
+    await db.collection('users').doc(uid).set({
+      nombre, email, calificaciones: [],
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+  }
+  async function getUserProfile(uid) {
+    const snap = await db.collection('users').doc(uid).get();
+    return snap.exists ? snap.data() : null;
+  }
+  function listenUsers(cb) {
+    return db.collection('users').onSnapshot(snap => {
+      const users = []; snap.forEach(d => users.push({id:d.id, ...d.data()}));
+      cb(users);
+    });
+  }
+  async function createListing(data) {
+    await db.collection('listings').add({
+      ...data,
+      userId: state.user.uid,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      solicitudes: []
+    });
+  }
+  async function updateListing(id, data) {
+    await db.collection('listings').doc(id).update(data);
+  }
+  async function deleteListing(id) {
+    await db.collection('listings').doc(id).delete();
+  }
+  function listenListings(cb) {
+    return db.collection('listings').orderBy('createdAt', 'desc').onSnapshot(snap => {
+      const listings = []; snap.forEach(d => listings.push({id:d.id, ...d.data()}));
+      cb(listings);
+    });
+  }
+  async function addSolicitud(id, solicitud) {
+    await db.collection('listings').doc(id).update({
+      solicitudes: firebase.firestore.FieldValue.arrayUnion(solicitud)
+    });
+  }
+  async function addNotificacion(userId, mensaje) {
+    await db.collection('notifications').add({
+      userId, mensaje, leida: false,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+  }
+  function listenNotificaciones(userId, cb) {
+    return db.collection('notifications')
+      .where('userId', '==', userId)
+      .orderBy('createdAt', 'desc')
+      .onSnapshot(snap => {
+        const notifs = []; snap.forEach(d => notifs.push({id:d.id, ...d.data()}));
+        cb(notifs);
+      });
+  }
+  async function addCalificacion(userId, calif) {
+    await db.collection('users').doc(userId).update({
+      calificaciones: firebase.firestore.FieldValue.arrayUnion(calif)
+    });
+  }
+  async function sendChatMessage(listingId, fromUserId, toUserId, text) {
+    await db.collection('listings').doc(listingId).collection('chats').add({
+      from: fromUserId,
+      to: toUserId,
+      text,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    await addNotificacion(toUserId, `${state.user.displayName || state.user.email} te envió un mensaje.`);
+  }
+  function listenChat(listingId, userId1, userId2, cb) {
+    return db.collection('listings').doc(listingId).collection('chats')
+      .orderBy('createdAt', 'asc')
+      .onSnapshot(snap => {
+        const msgs = [];
+        snap.forEach(d => {
+          const data = d.data();
+          if ((data.from === userId1 || data.from === userId2) &&
+              (data.to === userId1 || data.to === userId2)) {
+            msgs.push({id:d.id, ...data});
+          }
+        });
+        cb(msgs);
+      });
+  }
+
+  // ============================================================
+  // 5. RENDER PRINCIPAL
+  // ============================================================
+  function showToast(msg, kind='ok') {
+    state.toast = { msg, kind };
+    render();
+    setTimeout(() => { state.toast = null; render(); }, 3200);
+  }
+
+  function render() {
+    try {
+      if (!state.user) { renderLogin(); return; }
+      renderApp();
+    } catch (e) {
+      root.innerHTML = `<div class="panel" style="padding:40px;"><h2>⚠️ Error</h2><p>${e.message}</p><p>Revisa la consola (F12).</p></div>`;
+      console.error(e);
+    }
+  }
+
+  // ---- LOGIN ----
+  function renderLogin() {
+    const mode = window._loginMode || 'login';
+    root.innerHTML = `
+      <div class="login-container">
+        <div class="login-box">
+          <h1>🌱 Lote Directo</h1>
+          <p class="sub">${mode === 'login' ? 'Accede a tu cuenta' : 'Regístrate para publicar lotes'}</p>
+          <div class="field">
+            <span class="field-label">Correo electrónico</span>
+            <input id="loginEmail" type="email" placeholder="tu@email.com" />
+          </div>
+          <div class="field">
+            <span class="field-label">Contraseña</span>
+            <input id="loginPassword" type="password" placeholder="••••••••" />
+          </div>
+          ${mode === 'register' ? `
+            <div class="field">
+              <span class="field-label">Nombre completo</span>
+              <input id="loginNombre" placeholder="Tu nombre" />
+            </div>
+          ` : ''}
+          <div id="loginError" class="error" style="display:none;"></div>
+          <button class="btn primary" id="loginSubmit">${mode === 'login' ? 'Ingresar' : 'Registrarme'}</button>
+          <div class="toggle-link">
+            ${mode === 'login' ? '¿No tienes cuenta?' : '¿Ya tienes cuenta?'}
+            <a id="loginToggle">${mode === 'login' ? 'Regístrate' : 'Inicia sesión'}</a>
+          </div>
+        </div>
+      </div>
+    `;
+    document.getElementById('loginToggle').onclick = () => {
+      window._loginMode = mode === 'login' ? 'register' : 'login';
+      render();
+    };
+    document.getElementById('loginSubmit').onclick = async () => {
+      const email = document.getElementById('loginEmail').value.trim();
+      const pass = document.getElementById('loginPassword').value.trim();
+      const errEl = document.getElementById('loginError');
+      errEl.style.display = 'none';
+      errEl.textContent = '';
+      if (!email || !pass) {
+        errEl.textContent = 'Correo y contraseña son obligatorios.';
+        errEl.style.display = 'block';
+        return;
+      }
+      try {
+        if (mode === 'login') {
+          await auth.signInWithEmailAndPassword(email, pass);
+        } else {
+          const nombre = document.getElementById('loginNombre').value.trim();
+          if (!nombre) { errEl.textContent = 'Ingresa tu nombre.'; errEl.style.display = 'block'; return; }
+          const cred = await auth.createUserWithEmailAndPassword(email, pass);
+          await cred.user.updateProfile({ displayName: nombre });
+          await createUserProfile(cred.user.uid, nombre, email);
+        }
+      } catch (e) {
+        errEl.textContent = e.message;
+        errEl.style.display = 'block';
+      }
+    };
+  }
+
+  // ---- APP ----
+  function renderApp() {
+    const user = state.user;
+    const l = state.listings;
+    const activos = l.length;
+    const estadosSet = new Set(l.map(item => item.estado));
+    const citricos = l.filter(item => item.categoria === 'citricos' && Number(item.precio) > 0);
+    const promedio = citricos.length ? citricos.reduce((a, item) => a + Number(item.precio), 0) / citricos.length : null;
+    const unread = state.notifications.filter(n => n.userId === user.uid && !n.leida).length;
+
+    root.innerHTML = `
+      <header class="topbar">
+        <div class="brand" id="brandBtn">
+          <i data-lucide="sprout" style="width:22px;height:22px;"></i>
+          <span>Lote Directo</span>
+        </div>
+        <div class="topbar-right">
+          <span class="user-info">${user.displayName || user.email}</span>
+          <div style="position:relative;">
+            <button class="notif-btn" id="notifBtn">
+              <i data-lucide="bell" style="width:20px;height:20px;"></i>
+              ${unread > 0 ? `<span class="notif-badge">${unread}</span>` : ''}
+            </button>
+            <div class="notif-dropdown" id="notifDropdown"></div>
+          </div>
+          <button class="logout-btn" id="logoutBtn">Salir</button>
+        </div>
+      </header>
+      <div class="tabs">
+        <button class="tab ${state.view === 'home' ? 'active' : ''}" data-view="home">Inicio</button>
+        <button class="tab ${state.view === 'vender' ? 'active' : ''}" data-view="vender">Vender</button>
+        <button class="tab ${state.view === 'comprar' ? 'active' : ''}" data-view="comprar">Comprar</button>
+        <button class="tab ${state.view === 'mis-lotes' ? 'active' : ''}" data-view="mis-lotes">Mis lotes</button>
+      </div>
+      <div class="board">
+        <div class="board-row"><span class="board-label">Lotes activos</span><span class="board-value">${activos}</span></div>
+        <div class="board-sep"></div>
+        <div class="board-row"><span class="board-label">Estados representados</span><span class="board-value">${estadosSet.size}</span></div>
+        <div class="board-sep"></div>
+        <div class="board-row"><span class="board-label">Precio prom. cítricos hoy</span><span class="board-value">${promedio ? fmtMXN(promedio) + '/kg' : 'sin datos aún'}</span></div>
+      </div>
+      <main id="mainContent"></main>
+    `;
+
+    // Eventos
+    document.getElementById('brandBtn').addEventListener('click', () => setView('home'));
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.addEventListener('click', function() { setView(this.dataset.view); });
+    });
+    document.getElementById('logoutBtn').onclick = () => {
+      auth.signOut();
+      if (chatUnsubscribe) { chatUnsubscribe(); chatUnsubscribe = null; }
+    };
+
+    const notifBtn = document.getElementById('notifBtn');
+    const dropdown = document.getElementById('notifDropdown');
+    notifBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      dropdown.classList.toggle('open');
+      if (dropdown.classList.contains('open')) {
+        renderNotificaciones(dropdown);
+        state.notifications.forEach(n => { if (n.userId === user.uid) n.leida = true; });
+      }
+    });
+    document.addEventListener('click', () => dropdown.classList.remove('open'));
+
+    // Renderizar vista
+    switch(state.view) {
+      case 'home': renderHome(); break;
+      case 'vender': renderVender(); break;
+      case 'comprar': renderComprar(); break;
+      case 'mis-lotes': renderMisLotes(); break;
+      default: renderHome();
+    }
+
+    // Toast
+    if (state.toast) {
+      const t = document.createElement('div');
+      t.className = 'toast ' + state.toast.kind;
+      t.textContent = state.toast.msg;
+      root.appendChild(t);
+    }
+
+    // Iconos
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+
+  function renderNotificaciones(container) {
+    const user = state.user;
+    const notifs = state.notifications.filter(n => n.userId === user.uid).sort((a,b) => new Date(b.createdAt?.toDate?.() || 0) - new Date(a.createdAt?.toDate?.() || 0));
+    if (notifs.length === 0) {
+      container.innerHTML = '<div class="notif-item">No tienes notificaciones.</div>';
+      return;
+    }
+    container.innerHTML = notifs.map(n => `
+      <div class="notif-item">
+        ${n.mensaje}
+        <span class="notif-time">${n.createdAt?.toDate?.() ? new Date(n.createdAt.toDate()).toLocaleString() : ''}</span>
+      </div>
+    `).join('');
+  }
+
+  // ---- HOME ----
+  function renderHome() {
+    document.getElementById('mainContent').innerHTML = `
+      <section class="hero">
+        <div class="hero-bg-animation">
+          <div class="wave-layer"></div>
+          <div class="wave-layer"></div>
+        </div>
+        <div class="hero-content">
+          <p class="eyebrow">tablero de comercialización directa</p>
+          <h1>Del huerto a la empresa,<br /><em>sin coyote de por medio.</em></h1>
+          <p class="lede">Un productor o cooperativa pública su lote y su precio. Una empresa lo encuentra y contacta directo. Sin intermediario que se quede con el margen — sin adivinar el precio real del mercado.</p>
+          <div class="cta-row">
+            <button class="btn primary" id="homeVenderBtn"><i data-lucide="sprout" style="width:16px;height:16px;"></i> Publicar mi lote <i data-lucide="arrow-right" style="width:14px;height:14px;"></i></button>
+            <button class="btn ghost" id="homeComprarBtn"><i data-lucide="building2" style="width:16px;height:16px;"></i> Ver lotes disponibles</button>
+          </div>
+          <div class="hero-animation">
+            <span class="icon">🌱</span>
+            <div class="line"></div>
+            <span class="coyote">🐺</span>
+            <div class="line"></div>
+            <span class="icon">🏢</span>
+          </div>
+          <p class="fineprint">Recomendado para cooperativas o grupos de productores que puedan garantizar volumen consistente — no reemplaza logística ni certificación, pero sí el margen que hoy se queda en el camino.</p>
+        </div>
+      </section>
+    `;
+    document.getElementById('homeVenderBtn').addEventListener('click', () => setView('vender'));
+    document.getElementById('homeComprarBtn').addEventListener('click', () => setView('comprar'));
+  }
+
+  // ---- VENDER ----
+  function renderVender() {
+    if (!window._venderForm) {
+      window._venderForm = {
+        nombre: "", tipo: "cooperativa", estado: ESTADOS[0], categoria: "citricos",
+        producto: "", cantidad: "", unidad: "ton", precio: "",
+        certificaciones: [], tel: "", email: "", notas: "", imagen: ""
+      };
+    }
+    const f = window._venderForm;
+    const main = document.getElementById('mainContent');
+    main.innerHTML = `
+      <section class="panel">
+        <p class="eyebrow">${state.editando ? 'editar lote' : 'publicar lote'}</p>
+        <h2>${state.editando ? 'Edita tu lote' : 'Cuéntanos qué tienes para vender'}</h2>
+        <p class="panel-sub">${state.editando ? 'Actualiza la información de tu lote.' : 'Entre más claro el precio y el volumen, más rápido te va a encontrar una empresa seria.'}</p>
+        <div class="grid" id="venderGrid">
+          <div class="field">
+            <span class="field-label">¿Quién vende?</span>
+            <div class="segmented">
+              <button class="seg ${f.tipo === 'cooperativa' ? 'active' : ''}" data-tipo="cooperativa">Cooperativa / grupo</button>
+              <button class="seg ${f.tipo === 'individual' ? 'active' : ''}" data-tipo="individual">Productor individual</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-label">Nombre del productor o cooperativa</span>
+            <input id="vNombre" value="${f.nombre}" placeholder="Ej. Unión de Citricultores de Apatzingán" />
+          </div>
+          <div class="field">
+            <span class="field-label">Estado</span>
+            <select id="vEstado">${ESTADOS.map(s => `<option value="${s}" ${s === f.estado ? 'selected' : ''}>${s}</option>`).join('')}</select>
+          </div>
+          <div class="field">
+            <span class="field-label">Categoría</span>
+            <select id="vCategoria">${CATEGORIAS.map(c => `<option value="${c.id}" ${c.id === f.categoria ? 'selected' : ''}>${c.label}</option>`).join('')}</select>
+          </div>
+          <div class="field">
+            <span class="field-label">Producto exacto</span>
+            <input id="vProducto" value="${f.producto}" placeholder="Ej. Limón persa calibre 150" />
+          </div>
+          <div class="field">
+            <span class="field-label">Cantidad disponible</span>
+            <div class="inline-pair">
+              <input type="number" min="0" id="vCantidad" value="${f.cantidad}" placeholder="0" />
+              <select id="vUnidad">
+                <option value="ton" ${f.unidad === 'ton' ? 'selected' : ''}>toneladas</option>
+                <option value="kg" ${f.unidad === 'kg' ? 'selected' : ''}>kilogramos</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-label">Precio por kg (MXN)</span>
+            <span class="field-hint">Sé realista: esto es lo primero que compara la empresa.</span>
+            <input type="number" min="0" id="vPrecio" value="${f.precio}" placeholder="0.00" />
+          </div>
+          <div class="field">
+            <span class="field-label">Certificaciones (si tienes)</span>
+            <div class="chips" id="vCertChips">
+              ${CERT_OPCIONES.map(c => `<button class="chip ${f.certificaciones.includes(c) ? 'active' : ''}" data-cert="${c}">${c}</button>`).join('')}
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-label">Teléfono de contacto</span>
+            <input id="vTel" value="${f.tel}" placeholder="Ej. 443 123 4567" />
+          </div>
+          <div class="field">
+            <span class="field-label">Correo de contacto</span>
+            <input id="vEmail" value="${f.email}" placeholder="tucorreo@ejemplo.com" />
+          </div>
+          <div class="field" style="grid-column:1/-1;">
+            <span class="field-label">Imagen del lote (opcional)</span>
+            <input type="file" id="vImagen" accept="image/*" />
+            ${f.imagen ? `<img src="${f.imagen}" style="max-width:100%;max-height:150px;margin-top:6px;border-radius:4px;" />` : ''}
+          </div>
+          <div class="field" style="grid-column:1/-1;">
+            <span class="field-label">Notas para la empresa</span>
+            <span class="field-hint">Opcional: forma de pago, disponibilidad de refrigerado, ciclo de cosecha.</span>
+            <textarea rows="3" id="vNotas">${f.notas}</textarea>
+          </div>
+        </div>
+        <div id="venderError" class="error" style="display:none;"></div>
+        <button class="btn primary big" id="venderSubmit">
+          <i data-lucide="${state.editando ? 'save' : 'plus'}" style="width:16px;height:16px;"></i>
+          ${state.editando ? 'Actualizar lote' : 'Publicar lote en el tablero'}
+        </button>
+      </section>
+    `;
+
+    // Eventos
+    document.querySelectorAll('#venderGrid .seg').forEach(btn => {
+      btn.addEventListener('click', function() {
+        window._venderForm.tipo = this.dataset.tipo;
+        renderVender();
+      });
+    });
+    ['vNombre','vEstado','vCategoria','vProducto','vCantidad','vUnidad','vPrecio','vTel','vEmail','vNotas'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        const event = el.tagName === 'SELECT' ? 'change' : 'input';
+        el.addEventListener(event, e => {
+          const key = id.replace('v','').toLowerCase();
+          if (id === 'vEstado') window._venderForm.estado = e.target.value;
+          else if (id === 'vCategoria') window._venderForm.categoria = e.target.value;
+          else if (id === 'vUnidad') window._venderForm.unidad = e.target.value;
+          else window._venderForm[key] = e.target.value;
+        });
+      }
+    });
+    document.querySelectorAll('#vCertChips .chip').forEach(chip => {
+      chip.addEventListener('click', function() {
+        const cert = this.dataset.cert;
+        const idx = window._venderForm.certificaciones.indexOf(cert);
+        if (idx >= 0) window._venderForm.certificaciones.splice(idx, 1);
+        else window._venderForm.certificaciones.push(cert);
+        renderVender();
+      });
+    });
+    document.getElementById('vImagen').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        window._venderForm.imagen = ev.target.result;
+        renderVender();
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('venderSubmit').addEventListener('click', async function() {
+      const f = window._venderForm;
+      let err = '';
+      if (!f.nombre.trim()) err = 'Falta el nombre del productor o cooperativa.';
+      else if (!f.producto.trim()) err = 'Falta qué producto vendes.';
+      else if (!f.cantidad || Number(f.cantidad) <= 0) err = 'La cantidad debe ser mayor a 0.';
+      else if (!f.precio || Number(f.precio) <= 0) err = 'El precio debe ser mayor a 0.';
+      else if (!f.tel.trim() && !f.email.trim()) err = 'Deja al menos un teléfono o correo de contacto.';
+      const errEl = document.getElementById('venderError');
+      if (err) { errEl.textContent = err; errEl.style.display = 'block'; return; }
+      errEl.style.display = 'none';
+
+      const data = {
+        nombre: f.nombre, tipo: f.tipo, estado: f.estado, categoria: f.categoria,
+        producto: f.producto, cantidad: f.cantidad, unidad: f.unidad, precio: f.precio,
+        certificaciones: [...f.certificaciones], tel: f.tel, email: f.email,
+        notas: f.notas, imagen: f.imagen || ''
+      };
+      try {
+        if (state.editando) {
+          await updateListing(state.editando, data);
+          showToast('Lote actualizado', 'ok');
+          state.editando = null;
+        } else {
+          await createListing(data);
+          showToast('Lote publicado', 'ok');
+        }
+        state.view = 'mis-lotes';
+        window._venderForm = { nombre: "", tipo: "cooperativa", estado: ESTADOS[0], categoria: "citricos", producto: "", cantidad: "", unidad: "ton", precio: "", certificaciones: [], tel: "", email: "", notas: "", imagen: "" };
+        render();
+      } catch (e) {
+        errEl.textContent = e.message;
+        errEl.style.display = 'block';
+      }
+    });
+  }
+
+  // ---- COMPRAR ----
+  function renderComprar() {
+    const filtro = state.filtro || { categoria: 'todas', estado: 'todos', q: '' };
+    let filtrados = state.listings.filter(l => {
+      if (filtro.categoria !== 'todas' && l.categoria !== filtro.categoria) return false;
+      if (filtro.estado !== 'todos' && l.estado !== filtro.estado) return false;
+      if (filtro.q) {
+        const q = filtro.q.toLowerCase();
+        const text = `${l.producto} ${l.nombre} ${l.estado}`.toLowerCase();
+        if (!text.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const main = document.getElementById('mainContent');
+    let ticketsHTML = '';
+    if (state.listings.length === 0) {
+      ticketsHTML = `<div class="empty"><i data-lucide="sprout" style="width:22px;height:22px;"></i><p>Todavía no hay lotes publicados. Sé el primero en poner tu cosecha en el tablero.</p></div>`;
+    } else if (filtrados.length === 0) {
+      ticketsHTML = '<p class="muted">Ningún lote coincide con ese filtro. Prueba con otra búsqueda.</p>';
+    } else {
+      ticketsHTML = `<div class="ticket-grid">${filtrados.map(l => {
+        const catLabel = CATEGORIAS.find(c => c.id === l.categoria)?.label.split(' (')[0] || 'Producto';
+        const isCoop = l.tipo === 'cooperativa';
+        const esPropio = l.userId === state.user.uid;
+        const productor = state.users.find(u => u.id === l.userId);
+        let promedioStars = 0;
+        if (productor && productor.calificaciones && productor.calificaciones.length > 0) {
+          const total = productor.calificaciones.reduce((acc, c) => acc + c.estrellas, 0);
+          promedioStars = total / productor.calificaciones.length;
+        }
+        const starsHTML = promedioStars > 0 ? `
+          <div class="stars">
+            ${[1,2,3,4,5].map(i => `<span class="star ${i <= Math.round(promedioStars) ? '' : 'empty'}">★</span>`).join('')}
+            <span style="font-size:11px; opacity:0.6; margin-left:4px;">(${productor?.calificaciones?.length || 0})</span>
+          </div>
+        ` : '';
+        const imgHTML = l.imagen ? `<img src="${l.imagen}" class="ticket-img" alt="imagen del lote" />` : '';
+
+        return `
+          <article class="ticket" data-id="${l.id}">
+            <div class="ticket-notch">${Array.from({length:14}).map(() => '<span></span>').join('')}</div>
+            <div class="ticket-top">
+              <span class="ticket-cat">${catLabel}</span>
+              ${isCoop ? `<span class="badge"><i data-lucide="shield-check" style="width:12px;height:12px;"></i>cooperativa</span>` : ''}
+            </div>
+            ${imgHTML}
+            <h3>${l.producto}</h3>
+            <p class="ticket-owner">${l.nombre} · ${l.estado}</p>
+            ${starsHTML}
+            <div class="ticket-price">
+              <span class="mono">${fmtMXN(Number(l.precio))}</span>
+              <span class="per">/ kg</span>
+            </div>
+            <p class="ticket-qty"><i data-lucide="map-pin" style="width:12px;height:12px;"></i> ${l.cantidad} ${l.unidad} disponibles</p>
+            ${l.certificaciones && l.certificaciones.length ? `<div class="cert-row">${l.certificaciones.map(c => `<span class="mini-badge">${c}</span>`).join('')}</div>` : ''}
+            <div class="ticket-actions">
+              <button class="btn ghost small ver-contacto">Ver contacto <i data-lucide="arrow-right" style="width:13px;height:13px;"></i></button>
+              ${!esPropio ? `<button class="btn primary small chat-btn">Chat <i data-lucide="message-circle" style="width:13px;height:13px;"></i></button>` : ''}
+              ${esPropio ? `
+                <button class="btn small editar-lote" style="background:var(--lime-deep);color:#fff;border-color:var(--lime-deep);">Editar</button>
+                <button class="btn small danger eliminar-lote">Eliminar</button>
+              ` : ''}
+            </div>
+          </article>
+        `;
+      }).join('')}</div>`;
+    }
+
+    main.innerHTML = `
+      <section class="panel">
+        <p class="eyebrow">tablero de lotes</p>
+        <h2>Lotes publicados por productores y cooperativas</h2>
+        <div class="filters">
+          <div class="search">
+            <i data-lucide="search" style="width:15px;height:15px;"></i>
+            <input id="searchInput" placeholder="Buscar producto, cooperativa, estado…" value="${filtro.q}" />
+          </div>
+          <select id="filtroCategoria">
+            <option value="todas" ${filtro.categoria === 'todas' ? 'selected' : ''}>Todas las categorías</option>
+            ${CATEGORIAS.map(c => `<option value="${c.id}" ${c.id === filtro.categoria ? 'selected' : ''}>${c.label}</option>`).join('')}
+          </select>
+          <select id="filtroEstado">
+            <option value="todos" ${filtro.estado === 'todos' ? 'selected' : ''}>Todos los estados</option>
+            ${ESTADOS.map(s => `<option value="${s}" ${s === filtro.estado ? 'selected' : ''}>${s}</option>`).join('')}
+          </select>
+        </div>
+        ${ticketsHTML}
+      </section>
+    `;
+
+    // Filtros
+    document.getElementById('searchInput').addEventListener('input', e => {
+      state.filtro = { ...filtro, q: e.target.value };
+      renderComprar();
+    });
+    document.getElementById('filtroCategoria').addEventListener('change', e => {
+      state.filtro = { ...filtro, categoria: e.target.value };
+      renderComprar();
+    });
+    document.getElementById('filtroEstado').addEventListener('change', e => {
+      state.filtro = { ...filtro, estado: e.target.value };
+      renderComprar();
+    });
+
+    // Eventos de tickets
+    document.querySelectorAll('.ticket').forEach(ticket => {
+      const id = ticket.dataset.id;
+      const listing = state.listings.find(l => l.id === id);
+      if (!listing) return;
+
+      ticket.querySelector('.ver-contacto')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openContactModal(listing);
+      });
+
+      const chatBtn = ticket.querySelector('.chat-btn');
+      if (chatBtn) {
+        chatBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openChat(listing);
+        });
+      }
+
+      const editarBtn = ticket.querySelector('.editar-lote');
+      if (editarBtn) {
+        editarBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          state.editando = id;
+          window._venderForm = {
+            nombre: listing.nombre, tipo: listing.tipo, estado: listing.estado,
+            categoria: listing.categoria, producto: listing.producto,
+            cantidad: listing.cantidad, unidad: listing.unidad, precio: listing.precio,
+            certificaciones: [...listing.certificaciones], tel: listing.tel,
+            email: listing.email, notas: listing.notas || '', imagen: listing.imagen || ''
+          };
+          setView('vender');
+        });
+      }
+
+      const eliminarBtn = ticket.querySelector('.eliminar-lote');
+      if (eliminarBtn) {
+        eliminarBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (confirm('¿Eliminar este lote?')) {
+            deleteListing(id);
+            showToast('Lote eliminado', 'ok');
+          }
+        });
+      }
+    });
+  }
+
+  // ---- MIS LOTES ----
+  function renderMisLotes() {
+    const user = state.user;
+    const misLotes = state.listings.filter(l => l.userId === user.uid);
+    const main = document.getElementById('mainContent');
+
+    let html = `
+      <section class="panel">
+        <p class="eyebrow">mis publicaciones</p>
+        <h2>Administra tus lotes</h2>
+        <p class="panel-sub">Aquí puedes editar o eliminar tus lotes publicados.</p>
+    `;
+
+    if (misLotes.length === 0) {
+      html += `<div class="empty"><i data-lucide="sprout" style="width:22px;height:22px;"></i><p>Aún no has publicado ningún lote. <button class="btn primary small" id="irAVender">Publicar ahora</button></p></div>`;
+    } else {
+      html += `<div class="ticket-grid">${misLotes.map(l => {
+        const catLabel = CATEGORIAS.find(c => c.id === l.categoria)?.label.split(' (')[0] || 'Producto';
+        const imgHTML = l.imagen ? `<img src="${l.imagen}" class="ticket-img" alt="imagen del lote" />` : '';
+        return `
+          <article class="ticket" data-id="${l.id}">
+            <div class="ticket-notch">${Array.from({length:14}).map(() => '<span></span>').join('')}</div>
+            <div class="ticket-top">
+              <span class="ticket-cat">${catLabel}</span>
+              <span class="badge"><i data-lucide="check" style="width:12px;height:12px;"></i>tuyo</span>
+            </div>
+            ${imgHTML}
+            <h3>${l.producto}</h3>
+            <p class="ticket-owner">${l.nombre} · ${l.estado}</p>
+            <div class="ticket-price"><span class="mono">${fmtMXN(Number(l.precio))}</span><span class="per">/ kg</span></div>
+            <p class="ticket-qty"><i data-lucide="map-pin" style="width:12px;height:12px;"></i> ${l.cantidad} ${l.unidad} disponibles</p>
+            ${l.certificaciones && l.certificaciones.length ? `<div class="cert-row">${l.certificaciones.map(c => `<span class="mini-badge">${c}</span>`).join('')}</div>` : ''}
+            <div class="ticket-actions">
+              <button class="btn small editar-lote" style="background:var(--lime-deep);color:#fff;border-color:var(--lime-deep);">Editar</button>
+              <button class="btn small danger eliminar-lote">Eliminar</button>
+            </div>
+            <div style="margin-top:8px;font-size:11px;opacity:0.6;">Solicitudes: ${(l.solicitudes || []).length}</div>
+          </article>
+        `;
+      }).join('')}</div>`;
+    }
+
+    html += `</section>`;
+    main.innerHTML = html;
+
+    if (misLotes.length === 0) {
+      const btn = document.getElementById('irAVender');
+      if (btn) btn.addEventListener('click', () => setView('vender'));
+    }
+
+    document.querySelectorAll('.ticket').forEach(ticket => {
+      const id = ticket.dataset.id;
+      const listing = state.listings.find(l => l.id === id);
+      if (!listing) return;
+
+      const editarBtn = ticket.querySelector('.editar-lote');
+      if (editarBtn) {
+        editarBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          state.editando = id;
+          window._venderForm = {
+            nombre: listing.nombre, tipo: listing.tipo, estado: listing.estado,
+            categoria: listing.categoria, producto: listing.producto,
+            cantidad: listing.cantidad, unidad: listing.unidad, precio: listing.precio,
+            certificaciones: [...listing.certificaciones], tel: listing.tel,
+            email: listing.email, notas: listing.notas || '', imagen: listing.imagen || ''
+          };
+          setView('vender');
+        });
+      }
+
+      const eliminarBtn = ticket.querySelector('.eliminar-lote');
+      if (eliminarBtn) {
+        eliminarBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (confirm('¿Eliminar este lote?')) {
+            deleteListing(id);
+            showToast('Lote eliminado', 'ok');
+          }
+        });
+      }
+    });
+  }
+
+  // ---- CONTACT MODAL ----
+  function openContactModal(listing) {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-backdrop';
+    overlay.innerHTML = `
+      <div class="modal">
+        <button class="modal-close" onclick="this.closest('.modal-backdrop').remove()"><i data-lucide="x" style="width:18px;height:18px;"></i></button>
+        <p class="eyebrow">${listing.producto}</p>
+        <h3>${listing.nombre}</h3>
+        <p class="modal-sub">${listing.estado} · ${fmtMXN(Number(listing.precio))}/kg · ${listing.cantidad} ${listing.unidad}</p>
+        <p class="modal-hint">Deja tus datos para que quede registro de la solicitud. Después verás el contacto directo del productor.</p>
+        <div class="grid">
+          <div class="field">
+            <span class="field-label">Nombre de tu empresa</span>
+            <input id="modalEmpresa" placeholder="Ej. Distribuidora del Bajío" />
+          </div>
+          <div class="field">
+            <span class="field-label">Correo</span>
+            <input id="modalEmail" placeholder="compras@empresa.com" />
+          </div>
+          <div class="field">
+            <span class="field-label">Teléfono</span>
+            <input id="modalTel" placeholder="Opcional" />
+          </div>
+          <div class="field">
+            <span class="field-label">Mensaje para el productor</span>
+            <textarea rows="3" id="modalMensaje" placeholder="Ej. Nos interesa un pedido recurrente semanal de 2 toneladas."></textarea>
+          </div>
+        </div>
+        <div id="modalError" class="error" style="display:none;"></div>
+        <button class="btn primary" id="modalSolicitar">Solicitar contacto</button>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+
+    // Cerrar al hacer clic fuera
+    overlay.addEventListener('click', function(e) {
+      if (e.target === this) this.remove();
+    });
+
+    document.getElementById('modalSolicitar').onclick = async () => {
+      const empresa = document.getElementById('modalEmpresa').value.trim();
+      const email = document.getElementById('modalEmail').value.trim();
+      const tel = document.getElementById('modalTel').value.trim();
+      const mensaje = document.getElementById('modalMensaje').value.trim();
+      const errEl = document.getElementById('modalError');
+      errEl.style.display = 'none';
+      errEl.textContent = '';
+      if (!empresa || (!email && !tel)) {
+        errEl.textContent = 'Danos el nombre de tu empresa y al menos un correo o teléfono.';
+        errEl.style.display = 'block';
+        return;
+      }
+      try {
+        const solicitud = { id: uid(), empresa, email, tel, mensaje, fecha: new Date().toISOString() };
+        await addSolicitud(listing.id, solicitud);
+        await addNotificacion(listing.userId, `${empresa} solicitó contacto para tu lote "${listing.producto}"`);
+        showToast('Solicitud enviada. Aquí tienes el contacto directo.', 'ok');
+        overlay.remove();
+
+        // Mostrar contacto directo
+        const contactOverlay = document.createElement('div');
+        contactOverlay.className = 'modal-backdrop';
+        contactOverlay.innerHTML = `
+          <div class="modal">
+            <button class="modal-close" onclick="this.closest('.modal-backdrop').remove()"><i data-lucide="x" style="width:18px;height:18px;"></i></button>
+            <p class="eyebrow">${listing.producto}</p>
+            <h3>${listing.nombre}</h3>
+            <p class="modal-sub">${listing.estado} · ${fmtMXN(Number(listing.precio))}/kg · ${listing.cantidad} ${listing.unidad}</p>
+            <div class="contact-reveal">
+              <p class="modal-hint">Listo. Este es el contacto directo del productor:</p>
+              ${listing.tel ? `<a class="contact-line" href="tel:${listing.tel}"><i data-lucide="phone" style="width:15px;height:15px;"></i> ${listing.tel}</a>` : ''}
+              ${listing.email ? `<a class="contact-line" href="mailto:${listing.email}"><i data-lucide="mail" style="width:15px;height:15px;"></i> ${listing.email}</a>` : ''}
+              ${listing.notas ? `<p class="notas">"${listing.notas}"</p>` : ''}
+              <button class="btn ghost" onclick="this.closest('.modal-backdrop').remove()">Cerrar</button>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(contactOverlay);
+        contactOverlay.addEventListener('click', function(e) {
+          if (e.target === this) this.remove();
+        });
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      } catch (e) {
+        errEl.textContent = e.message;
+        errEl.style.display = 'block';
+      }
+    };
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+
+  // ---- CHAT ----
+  let chatUnsubscribe = null;
+  let chatActive = null;
+
+  function openChat(listing) {
+    if (chatUnsubscribe) { chatUnsubscribe(); chatUnsubscribe = null; }
+    const otherUserId = listing.userId;
+    if (otherUserId === state.user.uid) {
+      showToast('No puedes chatear contigo mismo.', 'error');
+      return;
+    }
+    chatActive = { listingId: listing.id, withUserId: otherUserId };
+    renderChatModal(listing);
+    chatUnsubscribe = listenChat(listing.id, state.user.uid, otherUserId, (messages) => {
+      const container = document.getElementById('chatModalContainer');
+      if (container) {
+        renderChatMessages(container, messages, listing);
+      }
+    });
+  }
+
+  function renderChatModal(listing) {
+    const old = document.getElementById('chatModalContainer');
+    if (old) old.remove();
+
+    const container = document.createElement('div');
+    container.id = 'chatModalContainer';
+    container.className = 'modal-backdrop';
+    container.innerHTML = `
+      <div class="modal" style="max-width:500px;">
+        <button class="modal-close" onclick="this.closest('.modal-backdrop').remove(); if(chatUnsubscribe){chatUnsubscribe();chatUnsubscribe=null;}"><i data-lucide="x" style="width:18px;height:18px;"></i></button>
+        <p class="eyebrow">Chat en vivo</p>
+        <h3>${listing.producto}</h3>
+        <p class="modal-sub">Conversando con ${state.users.find(u => u.id === listing.userId)?.nombre || 'Productor'}</p>
+        <div class="chat-messages" id="chatMessages"></div>
+        <div class="chat-input-row">
+          <input id="chatInput" placeholder="Escribe un mensaje..." />
+          <button class="btn primary" id="chatSendBtn"><i data-lucide="send" style="width:16px;height:16px;"></i></button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(container);
+
+    container.addEventListener('click', function(e) {
+      if (e.target === this) {
+        this.remove();
+        if (chatUnsubscribe) { chatUnsubscribe(); chatUnsubscribe = null; }
+      }
+    });
+
+    document.getElementById('chatSendBtn').onclick = () => sendChatMessage(listing);
+    document.getElementById('chatInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') sendChatMessage(listing);
+    });
+
+    // Cargar mensajes iniciales (el listener los actualizará)
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+
+  function renderChatMessages(container, messages, listing) {
+    const msgContainer = container.querySelector('#chatMessages');
+    if (!msgContainer) return;
+    const otherUser = state.users.find(u => u.id === chatActive?.withUserId);
+    const otherName = otherUser ? otherUser.nombre : 'Productor';
+    msgContainer.innerHTML = messages.map(m => {
+      const isMine = m.from === state.user.uid;
+      return `<div class="chat-msg ${isMine ? 'mine' : 'other'}">
+        <strong>${isMine ? 'Tú' : otherName}</strong>: ${m.text}
+        <span class="msg-time">${m.createdAt?.toDate?.() ? new Date(m.createdAt.toDate()).toLocaleString() : ''}</span>
+      </div>`;
+    }).join('') || '<p style="opacity:0.6;padding:8px;">Sin mensajes aún. ¡Envía el primero!</p>';
+    msgContainer.scrollTop = msgContainer.scrollHeight;
+  }
+
+  async function sendChatMessage(listing) {
+    const input = document.getElementById('chatInput');
+    if (!input) return;
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    await sendChatMessage(listing.id, state.user.uid, chatActive.withUserId, text);
+  }
+
+  // ---- HELPERS ----
+  function setView(view) {
+    state.view = view;
+    render();
+  }
+
+  // ============================================================
+  // 6. INICIALIZACIÓN
+  // ============================================================
+  let unsubListings, unsubUsers, unsubNotif;
+
+  auth.onAuthStateChanged(async (user) => {
+    try {
+      if (user) {
+        state.user = user;
+        const profile = await getUserProfile(user.uid);
+        if (!profile) await createUserProfile(user.uid, user.displayName || user.email, user.email);
+        if (unsubListings) unsubListings();
+        unsubListings = listenListings((listings) => { state.listings = listings; render(); });
+        if (unsubUsers) unsubUsers();
+        unsubUsers = listenUsers((users) => { state.users = users; });
+        if (unsubNotif) unsubNotif();
+        unsubNotif = listenNotificaciones(user.uid, (notifs) => { state.notifications = notifs; render(); });
+        render();
+      } else {
+        state.user = null;
+        if (unsubListings) unsubListings();
+        if (unsubUsers) unsubUsers();
+        if (unsubNotif) unsubNotif();
+        if (chatUnsubscribe) { chatUnsubscribe(); chatUnsubscribe = null; }
+        render();
+      }
+    } catch (e) {
+      root.innerHTML = `<div class="panel" style="padding:40px;"><h2>⚠️ Error al iniciar</h2><p>${e.message}</p><p>Revisa que Firestore esté en modo prueba.</p></div>`;
+      console.error(e);
+    }
+  });
+
+  console.log('🌱 Lote Directo cargado con el diseño original + Firebase.');
+</script>
+</body>
+</html>
